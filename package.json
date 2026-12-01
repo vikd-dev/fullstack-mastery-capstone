@@ -10,14 +10,16 @@
     "dev": "bash scripts/dev-redis.sh && concurrently -k -n db,api,worker,web -c blue,green,magenta,cyan \"pnpm --filter @taskflow/db serve\" \"pnpm --filter @taskflow/api dev\" \"pnpm --filter @taskflow/worker dev\" \"pnpm --filter @taskflow/web dev\"",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "oxlint --deny-warnings apps packages",
+    "lint": "oxlint --deny-warnings apps packages e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "redis": "bash scripts/dev-redis.sh",
     "redis:stop": "bash scripts/stop-redis.sh",
     "seed": "pnpm --filter @taskflow/api seed",
     "db": "pnpm --filter @taskflow/db serve",
-    "build": "pnpm --filter @taskflow/web build"
+    "build": "pnpm --filter @taskflow/web build",
+    "e2e": "pnpm build && pnpm --filter @taskflow/e2e test",
+    "load": "pnpm --filter @taskflow/api load:smoke"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

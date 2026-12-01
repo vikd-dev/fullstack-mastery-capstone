@@ -7,9 +7,8 @@ import { loadConfig } from './config.ts';
 import { createProcessor } from './jobs.ts';
 import { startRelay } from './relay.ts';
 
-export const QUEUE_NAME = 'events';
-
 const config = loadConfig();
+const QUEUE_NAME = config.QUEUE_NAME;
 const log = pino({ level: config.LOG_LEVEL, base: { service: 'worker' } });
 
 const database = createDatabase(config.DATABASE_URL, { poolMax: 5 });

@@ -1,3 +1,4 @@
+import { STATUS_CODES } from 'node:http';
 import fp from 'fastify-plugin';
 import type { FastifyError, FastifyInstance } from 'fastify';
 import {
@@ -49,7 +50,7 @@ export const errorHandlerPlugin = fp(async (app: FastifyInstance) => {
     if (status >= 500) req.log.error({ err }, 'unhandled error');
     const problem: Problem = {
       type: 'about:blank',
-      title: status >= 500 ? 'Internal Server Error' : (err.code ?? 'Error'),
+      title: STATUS_CODES[status] ?? 'Error', // 429 -> "Too Many Requests"
       status,
       // Never leak internal messages for 5xx. They can contain SQL or secrets.
       ...(status < 500 ? { detail: err.message } : {}),

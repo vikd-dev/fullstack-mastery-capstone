@@ -5,6 +5,9 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+  protobufjs: false
 # One vite version for the whole repo (vitest would otherwise pull the newest one).
 overrides:
   vite: 8.3.8
+  # Pin a transitive dependency to a release older than two weeks.
+  import-in-the-middle: 3.6.0

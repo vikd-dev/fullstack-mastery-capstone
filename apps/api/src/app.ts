@@ -30,7 +30,9 @@ import { taskRoutes } from './modules/tasks/routes.ts';
 import { createTaskService } from './modules/tasks/service.ts';
 import { errorHandlerPlugin } from './plugins/error-handler.ts';
 import { openapiPlugin } from './plugins/openapi.ts';
+import { metricsPlugin } from './observability/metrics.ts';
 import { healthRoutes } from './routes/health.ts';
+import { sql } from '@taskflow/db/orm';
 
 export interface AppDeps {
   // Tests pass their own database. Otherwise the app opens DATABASE_URL.
@@ -69,12 +71,12 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
   await waitForDatabase(database);
   if (config.DB_MIGRATE_ON_START) await database.migrate();
 
-  const redis = createRedis(config.REDIS_URL, 'api');
+  const redis = createRedis(config.REDIS_URL, 'api', app.log);
   app.addHook('onClose', async () => {
     await redis.quit();
   });
 
-  const hub = new RealtimeHub(createRedis(config.REDIS_URL, 'api-sub'), app.log);
+  const hub = new RealtimeHub(createRedis(config.REDIS_URL, 'api-sub', app.log), app.log);
   await hub.start();
   app.addHook('onClose', () => hub.stop());
 
@@ -101,7 +103,23 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     secureCookie: config.COOKIE_SECURE,
   });
   await app.register(openapiPlugin);
-  await app.register(healthRoutes);
+  await app.register(metricsPlugin, { sseConnections: () => hub.connectionCount() });
+  await app.register(healthRoutes, {
+    checks: [
+      {
+        name: 'database',
+        check: async () => {
+          await db.execute(sql`select 1`);
+        },
+      },
+      {
+        name: 'redis',
+        check: async () => {
+          await redis.ping();
+        },
+      },
+    ],
+  });
   await app.register(authRoutes, {
     auth,
     sessions,

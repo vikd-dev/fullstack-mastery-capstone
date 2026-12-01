@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   FILES_DIR: z.string().default(`${DATA}files`),
   RELAY_INTERVAL_MS: z.coerce.number().int().positive().default(200),
   WORKER_CONCURRENCY: z.coerce.number().int().positive().default(5),
+  // A separate queue name lets two stacks (dev and e2e) share one Redis without stealing jobs.
+  QUEUE_NAME: z.string().default('events'),
 });
 export type WorkerConfig = z.infer<typeof EnvSchema>;
 

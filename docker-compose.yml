@@ -1,0 +1,60 @@
+# NOT RUN ON THE AUTHOR'S MACHINE (no Docker there).
+# Full stack with a real PostgreSQL:
+#   FILES_SIGNING_SECRET=<32+ random chars> docker compose up --build
+#   open http://localhost:8080
+# Credentials below are for a local demo only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: taskflow
+      POSTGRES_PASSWORD: taskflow-local-only
+      POSTGRES_DB: taskflow
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U taskflow']
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      retries: 10
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    environment: &backend
+      NODE_ENV: production
+      DATABASE_URL: postgres://taskflow:taskflow-local-only@postgres:5432/taskflow
+      REDIS_URL: redis://redis:6379
+      FILES_DIR: /data/files
+      FILES_SIGNING_SECRET: ${FILES_SIGNING_SECRET:?set FILES_SIGNING_SECRET}
+      CORS_ORIGINS: http://localhost:8080
+      # Browsers treat http://localhost as secure; set true behind real HTTPS.
+      COOKIE_SECURE: 'false'
+    volumes: [files:/data/files]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  worker:
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    environment:
+      <<: *backend
+      MAILBOX_DIR: /data/mailbox
+    volumes: [files:/data/files, mailbox:/data/mailbox]
+    depends_on:
+      api: { condition: service_healthy } # the API applies migrations at startup
+
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ['8080:8080']
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  files:
+  mailbox:

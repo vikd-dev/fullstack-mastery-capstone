@@ -11,8 +11,10 @@ const dataDir =
   process.env.PGLITE_DIR ?? fileURLToPath(new URL('../../../.data/pglite', import.meta.url));
 const port = Number(process.env.PGLITE_PORT ?? 5570);
 
-mkdirSync(dataDir, { recursive: true });
-const db = new PGlite(dataDir);
+// PGLITE_DIR=memory -> keep everything in RAM (end-to-end tests start from an empty database).
+const inMemory = dataDir === 'memory';
+if (!inMemory) mkdirSync(dataDir, { recursive: true });
+const db = inMemory ? new PGlite() : new PGlite(dataDir);
 const server = await startPgServer(db, { port });
 process.stdout.write(
   `PGlite server: postgres://postgres:postgres@127.0.0.1:${server.port}/postgres\n` +
