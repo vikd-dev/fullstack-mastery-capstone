@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "bash scripts/dev-redis.sh && concurrently -k -n db,api,worker -c blue,green,magenta \"pnpm --filter @taskflow/db serve\" \"pnpm --filter @taskflow/api dev\" \"pnpm --filter @taskflow/worker dev\"",
+    "dev": "bash scripts/dev-redis.sh && concurrently -k -n db,api,worker,web -c blue,green,magenta,cyan \"pnpm --filter @taskflow/db serve\" \"pnpm --filter @taskflow/api dev\" \"pnpm --filter @taskflow/worker dev\" \"pnpm --filter @taskflow/web dev\"",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint --deny-warnings apps packages",
@@ -16,7 +16,8 @@
     "redis": "bash scripts/dev-redis.sh",
     "redis:stop": "bash scripts/stop-redis.sh",
     "seed": "pnpm --filter @taskflow/api seed",
-    "db": "pnpm --filter @taskflow/db serve"
+    "db": "pnpm --filter @taskflow/db serve",
+    "build": "pnpm --filter @taskflow/web build"
   },
   "devDependencies": {
     "@types/node": "24.19.2",

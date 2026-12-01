@@ -38,3 +38,11 @@ Stage 4 (week-4): transactional outbox, worker (outbox relay, BullMQ jobs: notif
 pnpm dev        # Redis (6393) + PGlite server (5570) + API (3700) + worker
 pnpm seed       # in a second terminal, while pnpm dev runs
 ```
+
+Stage 5 (week-5): React 19 web app (Vite, TanStack Query, React Router, react-hook-form with the
+shared zod contracts): login, signup, org switcher, projects, board with optimistic moves and
+rollback on 412, task detail with comments, live updates over SSE, error boundary.
+
+```bash
+pnpm dev        # also starts the web app on http://localhost:5700 (proxy /api -> :3700)
+```

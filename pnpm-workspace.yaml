@@ -5,3 +5,6 @@ packages:
 allowBuilds:
   esbuild: true
   msgpackr-extract: false
+# One vite version for the whole repo (vitest would otherwise pull the newest one).
+overrides:
+  vite: 8.3.8
