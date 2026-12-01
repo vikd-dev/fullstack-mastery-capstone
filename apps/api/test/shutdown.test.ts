@@ -13,6 +13,7 @@ describe('graceful shutdown', () => {
         LOG_LEVEL: 'info',
         NODE_ENV: 'test',
         DATABASE_URL: 'memory://',
+        REDIS_URL: 'redis://127.0.0.1:6394',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });

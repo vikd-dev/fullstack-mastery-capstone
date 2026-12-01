@@ -2,6 +2,10 @@ import { eq } from 'drizzle-orm';
 import type { Db } from './client.ts';
 import { memberships, orgs, projects, tasks, users } from './schema.ts';
 import { uuidv7 } from '../lib/ids.ts';
+import { hashPassword } from '../modules/auth/passwords.ts';
+
+// Local demo only. Never use a fixed password outside your laptop.
+export const DEMO_PASSWORD = 'taskflow-demo-pass';
 
 export const DEMO_USERS = [
   { email: 'owner@example.com', name: 'Olivia Owner', role: 'owner' },
@@ -16,6 +20,7 @@ export async function seedDemo(db: Db): Promise<{ orgId: string; created: boolea
   const [existing] = await db.select().from(orgs).where(eq(orgs.slug, 'demo'));
   if (existing) return { orgId: existing.id, created: false };
 
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
   return db.transaction(async (tx) => {
     const orgId = uuidv7();
     await tx.insert(orgs).values({ id: orgId, name: 'Demo Org', slug: 'demo' });
@@ -23,7 +28,7 @@ export async function seedDemo(db: Db): Promise<{ orgId: string; created: boolea
     for (const u of DEMO_USERS) {
       const id = uuidv7();
       ids.push(id);
-      await tx.insert(users).values({ id, email: u.email, name: u.name });
+      await tx.insert(users).values({ id, email: u.email, name: u.name, passwordHash });
       await tx.insert(memberships).values({ orgId, userId: id, role: u.role });
     }
     const projectId = uuidv7();

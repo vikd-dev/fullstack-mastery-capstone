@@ -12,6 +12,30 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().default('pglite://.data/pglite'),
   // "true"/"false", "1"/"0", "yes"/"no" -> boolean
   DB_MIGRATE_ON_START: z.stringbool().default(true),
+  REDIS_URL: z.string().default('redis://127.0.0.1:6393'),
+  // Browser origins allowed to call the API with cookies (CORS + CSRF Origin check).
+  CORS_ORIGINS: z
+    .string()
+    .default('http://localhost:5700,http://127.0.0.1:5700')
+    .transform((s) =>
+      s
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ),
+  SESSION_TTL_SECONDS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(7 * 24 * 3600),
+  SESSION_ROTATE_SECONDS: z.coerce
+    .number()
+    .int()
+    .nonnegative()
+    .default(15 * 60),
+  // Secure cookies need HTTPS. Local dev runs on http://localhost, so default to false.
+  COOKIE_SECURE: z.stringbool().default(false),
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
 });
 
 export type Config = z.infer<typeof EnvSchema>;

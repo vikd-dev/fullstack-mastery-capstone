@@ -18,3 +18,13 @@ projects, tasks and comments, cursor pagination, ETag/If-Match, Idempotency-Key,
 pnpm --filter @taskflow/api seed   # demo org and users
 pnpm dev                            # API on http://127.0.0.1:3700, docs at /docs
 ```
+
+Stage 3 (week-3): signup/login with argon2id, server-side sessions (HttpOnly cookie, rotation),
+CSRF Origin check, RBAC, tenant isolation (repositories + PostgreSQL row-level security),
+Redis-backed login rate limit, helmet, CORS.
+
+```bash
+pnpm redis      # starts redis-server on port 6393 (or: docker run -d -p 6393:6379 redis:7)
+pnpm seed       # demo users owner@example.com ... and the demo password
+pnpm dev
+```

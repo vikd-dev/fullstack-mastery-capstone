@@ -9,7 +9,13 @@ import { conflict } from '../src/lib/errors.ts';
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  app = await buildApp(loadConfig({ LOG_LEVEL: 'silent', DATABASE_URL: 'memory://' }));
+  app = await buildApp(
+    loadConfig({
+      LOG_LEVEL: 'silent',
+      DATABASE_URL: 'memory://',
+      REDIS_URL: 'redis://127.0.0.1:6394',
+    }),
+  );
   // Test-only routes that exercise the error handler.
   const typed = app.withTypeProvider<ZodTypeProvider>();
   typed.post(

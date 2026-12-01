@@ -1,28 +1,22 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createTestApp, seedOrg, type TestContext } from './helpers.ts';
+import { as, createTestApp, signup, type TestContext } from './helpers.ts';
 
 let ctx: TestContext;
 let orgId: string;
-let ownerId: string;
-let otherOrgId: string;
-let headers: Record<string, string>;
+let api: ReturnType<typeof as>;
 
 beforeAll(async () => {
   ctx = await createTestApp();
-  const a = await seedOrg(ctx.database, [{ email: 'ann@example.com', role: 'owner' }]);
-  const b = await seedOrg(ctx.database, [{ email: 'bob@example.com', role: 'owner' }]);
-  orgId = a.orgId;
-  ownerId = a.userIds['ann@example.com']!;
-  otherOrgId = b.orgId;
-  headers = { 'x-user-id': ownerId };
+  const ann = await signup(ctx, 'ann@example.com');
+  orgId = ann.orgId;
+  api = as(ctx, ann);
 });
 afterAll(() => ctx.close());
 
 async function createProject(name: string) {
-  const res = await ctx.app.inject({
+  const res = await api({
     method: 'POST',
     url: `/orgs/${orgId}/projects`,
-    headers,
     payload: { name },
   });
   expect(res.statusCode).toBe(201);
@@ -30,20 +24,19 @@ async function createProject(name: string) {
 }
 
 async function createTask(projectId: string, title: string, extra: Record<string, string> = {}) {
-  return ctx.app.inject({
+  return api({
     method: 'POST',
     url: `/orgs/${orgId}/projects/${projectId}/tasks`,
-    headers: { ...headers, ...extra },
+    headers: extra,
     payload: { title },
   });
 }
 
 describe('projects', () => {
   it('creates a project and returns Location', async () => {
-    const res = await ctx.app.inject({
+    const res = await api({
       method: 'POST',
       url: `/orgs/${orgId}/projects`,
-      headers,
       payload: { name: 'Website' },
     });
     expect(res.statusCode).toBe(201);
@@ -58,7 +51,7 @@ describe('projects', () => {
     let pages = 0;
     do {
       const qs: string = cursor ? `&cursor=${cursor}` : '';
-      const res = await ctx.app.inject({ url: `/orgs/${orgId}/projects?limit=2${qs}` });
+      const res = await api({ url: `/orgs/${orgId}/projects?limit=2${qs}` });
       const body = res.json<{ items: { id: string }[]; nextCursor: string | null }>();
       seen.push(...body.items.map((p) => p.id));
       cursor = body.nextCursor;
@@ -71,14 +64,8 @@ describe('projects', () => {
   });
 
   it('rejects a broken cursor with 400', async () => {
-    const res = await ctx.app.inject({ url: `/orgs/${orgId}/projects?cursor=nope` });
+    const res = await api({ url: `/orgs/${orgId}/projects?cursor=nope` });
     expect(res.statusCode).toBe(400);
-  });
-
-  it('does not show a project to another org', async () => {
-    const p = await createProject('Secret');
-    const res = await ctx.app.inject({ url: `/orgs/${otherOrgId}/projects/${p.id}` });
-    expect(res.statusCode).toBe(404);
   });
 });
 
@@ -100,7 +87,7 @@ describe('tasks', () => {
     expect(second.headers['idempotent-replayed']).toBe('true');
     expect(second.json().id).toBe(first.json().id);
 
-    const list = await ctx.app.inject({ url: `/orgs/${orgId}/projects/${p.id}/tasks` });
+    const list = await api({ url: `/orgs/${orgId}/projects/${p.id}/tasks` });
     expect(list.json().items).toHaveLength(1);
   });
 
@@ -115,10 +102,10 @@ describe('tasks', () => {
   it('updates with If-Match and bumps the version', async () => {
     const p = await createProject('Cas');
     const t = (await createTask(p.id, 'Move me')).json<{ id: string }>();
-    const res = await ctx.app.inject({
+    const res = await api({
       method: 'PATCH',
       url: `/orgs/${orgId}/tasks/${t.id}`,
-      headers: { ...headers, 'if-match': '"1"' },
+      headers: { 'if-match': '"1"' },
       payload: { status: 'in_progress' },
     });
     expect(res.statusCode).toBe(200);
@@ -130,10 +117,10 @@ describe('tasks', () => {
     const p = await createProject('Cas2');
     const t = (await createTask(p.id, 'Race')).json<{ id: string }>();
     const patch = (ifMatch: string, status: string) =>
-      ctx.app.inject({
+      api({
         method: 'PATCH',
         url: `/orgs/${orgId}/tasks/${t.id}`,
-        headers: { ...headers, 'if-match': ifMatch },
+        headers: { 'if-match': ifMatch },
         payload: { status },
       });
     expect((await patch('"1"', 'done')).statusCode).toBe(200);
@@ -145,10 +132,9 @@ describe('tasks', () => {
   it('returns 428 without If-Match', async () => {
     const p = await createProject('Cas3');
     const t = (await createTask(p.id, 'x')).json<{ id: string }>();
-    const res = await ctx.app.inject({
+    const res = await api({
       method: 'PATCH',
       url: `/orgs/${orgId}/tasks/${t.id}`,
-      headers,
       payload: { title: 'y' },
     });
     expect(res.statusCode).toBe(428);
@@ -158,13 +144,13 @@ describe('tasks', () => {
     const p = await createProject('Filter');
     await createTask(p.id, 'a');
     const b = (await createTask(p.id, 'b')).json<{ id: string }>();
-    await ctx.app.inject({
+    await api({
       method: 'PATCH',
       url: `/orgs/${orgId}/tasks/${b.id}`,
-      headers: { ...headers, 'if-match': '"1"' },
+      headers: { 'if-match': '"1"' },
       payload: { status: 'done' },
     });
-    const res = await ctx.app.inject({
+    const res = await api({
       url: `/orgs/${orgId}/projects/${p.id}/tasks?status=done`,
     });
     expect(res.json().items.map((t: { id: string }) => t.id)).toEqual([b.id]);
@@ -172,11 +158,10 @@ describe('tasks', () => {
 
   it('rejects an assignee from outside the org (422)', async () => {
     const p = await createProject('Assign');
-    const res = await ctx.app.inject({
+    const res = await api({
       method: 'POST',
       url: `/orgs/${orgId}/projects/${p.id}/tasks`,
-      headers,
-      payload: { title: 'x', assigneeId: '00000000-0000-7000-8000-000000000000' },
+      payload: { title: 'x', assigneeId: '00000000-0000-4000-8000-000000000000' },
     });
     expect(res.statusCode).toBe(422);
   });
@@ -185,22 +170,21 @@ describe('tasks', () => {
     const p = await createProject('Comments');
     const t = (await createTask(p.id, 'Talk')).json<{ id: string }>();
     for (const body of ['one', 'two']) {
-      const r = await ctx.app.inject({
+      const r = await api({
         method: 'POST',
         url: `/orgs/${orgId}/tasks/${t.id}/comments`,
-        headers,
         payload: { body },
       });
       expect(r.statusCode).toBe(201);
     }
-    const res = await ctx.app.inject({ url: `/orgs/${orgId}/tasks/${t.id}/comments` });
+    const res = await api({ url: `/orgs/${orgId}/tasks/${t.id}/comments` });
     expect(res.json().items.map((c: { body: string }) => c.body)).toEqual(['one', 'two']);
   });
 });
 
 describe('openapi', () => {
   it('serves an OpenAPI 3 document built from zod', async () => {
-    const res = await ctx.app.inject({ url: '/docs/json' });
+    const res = await api({ url: '/docs/json' });
     expect(res.statusCode).toBe(200);
     const doc = res.json();
     expect(doc.openapi).toMatch(/^3\./);

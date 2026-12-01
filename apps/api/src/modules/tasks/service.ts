@@ -14,6 +14,7 @@ import { memberships } from '../../db/schema.ts';
 import { decodeCursor, toPage } from '../../lib/cursor.ts';
 import { notFound, preconditionFailed, unprocessable } from '../../lib/errors.ts';
 import { uuidv7 } from '../../lib/ids.ts';
+import { withTenant } from '../../db/tenant.ts';
 import { projectRepo } from '../projects/repository.ts';
 import { claimIdempotencyKey, hashRequest, storeIdempotentResponse } from './idempotency.ts';
 import { commentRepo, taskRepo } from './repository.ts';
@@ -39,7 +40,7 @@ export function createTaskService(db: Db) {
       idempotencyKey?: string | undefined;
     }): Promise<{ task: Task; replayed: boolean }> {
       const { orgId, projectId, input, idempotencyKey } = args;
-      return db.transaction(async (tx) => {
+      return withTenant(db, orgId, async (tx) => {
         if (idempotencyKey) {
           const previous = await claimIdempotencyKey<Task>(
             tx,
@@ -61,7 +62,7 @@ export function createTaskService(db: Db) {
     },
 
     async get(orgId: string, id: string): Promise<Task> {
-      const t = await taskRepo.findById(db, orgId, id);
+      const t = await withTenant(db, orgId, (tx) => taskRepo.findById(tx, orgId, id));
       if (!t) throw notFound('Task not found.');
       return t;
     },
@@ -71,12 +72,15 @@ export function createTaskService(db: Db) {
       projectId: string,
       q: PageQuery & { status?: TaskStatus | undefined; assigneeId?: string | undefined },
     ) {
-      const rows = await taskRepo.list(db, orgId, projectId, {
-        afterId: decodeCursor(q.cursor),
-        limit: q.limit,
-        status: q.status,
-        assigneeId: q.assigneeId,
-      });
+      const afterId = decodeCursor(q.cursor);
+      const rows = await withTenant(db, orgId, (tx) =>
+        taskRepo.list(tx, orgId, projectId, {
+          afterId,
+          limit: q.limit,
+          status: q.status,
+          assigneeId: q.assigneeId,
+        }),
+      );
       return toPage(rows, q.limit);
     },
 
@@ -88,7 +92,7 @@ export function createTaskService(db: Db) {
       patch: UpdateTaskInput;
     }): Promise<Task> {
       const { orgId, id, expectedVersion, patch } = args;
-      return db.transaction(async (tx) => {
+      return withTenant(db, orgId, async (tx) => {
         if (patch.assigneeId !== undefined)
           await assertAssigneeIsMember(tx, orgId, patch.assigneeId);
         const updated = await taskRepo.updateIfVersion(tx, orgId, id, expectedVersion, patch);
@@ -102,7 +106,7 @@ export function createTaskService(db: Db) {
     },
 
     async remove(orgId: string, id: string): Promise<void> {
-      const ok = await taskRepo.delete(db, orgId, id);
+      const ok = await withTenant(db, orgId, (tx) => taskRepo.delete(tx, orgId, id));
       if (!ok) throw notFound('Task not found.');
     },
 
@@ -112,7 +116,7 @@ export function createTaskService(db: Db) {
       actorId: string;
       input: z.output<typeof CreateCommentSchema>;
     }): Promise<Comment> {
-      return db.transaction(async (tx) => {
+      return withTenant(db, args.orgId, async (tx) => {
         const task = await taskRepo.findById(tx, args.orgId, args.taskId);
         if (!task) throw notFound('Task not found.');
         return commentRepo.insert(tx, {
@@ -126,11 +130,11 @@ export function createTaskService(db: Db) {
     },
 
     async listComments(orgId: string, taskId: string, q: PageQuery) {
-      const task = await taskRepo.findById(db, orgId, taskId);
-      if (!task) throw notFound('Task not found.');
-      const rows = await commentRepo.list(db, orgId, taskId, {
-        afterId: decodeCursor(q.cursor),
-        limit: q.limit,
+      const afterId = decodeCursor(q.cursor);
+      const rows = await withTenant(db, orgId, async (tx) => {
+        const task = await taskRepo.findById(tx, orgId, taskId);
+        if (!task) throw notFound('Task not found.');
+        return commentRepo.list(tx, orgId, taskId, { afterId, limit: q.limit });
       });
       return toPage(rows, q.limit);
     },

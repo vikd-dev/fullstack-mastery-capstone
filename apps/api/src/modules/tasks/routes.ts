@@ -12,13 +12,16 @@ import {
   pageOf,
 } from '@taskflow/contracts';
 import { parseIfMatch } from '../../lib/http.ts';
-import { requireActor } from '../../plugins/actor.ts';
+import type { Access } from '../access.ts';
 import type { TaskService } from './service.ts';
 
 const OrgParams = z.object({ orgId: z.uuid() });
 const TaskParams = OrgParams.extend({ taskId: z.uuid() });
 
-export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (app, { tasks }) => {
+export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService; access: Access }> = async (
+  app,
+  { tasks, access },
+) => {
   app.get(
     '/orgs/:orgId/projects/:projectId/tasks',
     {
@@ -29,7 +32,10 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
         response: { 200: pageOf(TaskSchema) },
       },
     },
-    async (req) => tasks.list(req.params.orgId, req.params.projectId, req.query),
+    async (req) => {
+      await access.require(req, req.params.orgId, 'task:read');
+      return tasks.list(req.params.orgId, req.params.projectId, req.query);
+    },
   );
 
   app.post(
@@ -45,7 +51,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
       },
     },
     async (req, reply) => {
-      const actorId = requireActor(req);
+      const { userId: actorId } = await access.require(req, req.params.orgId, 'task:create');
       const { task, replayed } = await tasks.create({
         orgId: req.params.orgId,
         projectId: req.params.projectId,
@@ -66,6 +72,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
     '/orgs/:orgId/tasks/:taskId',
     { schema: { tags: ['tasks'], params: TaskParams, response: { 200: TaskSchema } } },
     async (req, reply) => {
+      await access.require(req, req.params.orgId, 'task:read');
       const task = await tasks.get(req.params.orgId, req.params.taskId);
       return reply.header('etag', etagOf(task.version)).send(task);
     },
@@ -83,7 +90,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
       },
     },
     async (req, reply) => {
-      const actorId = requireActor(req);
+      const { userId: actorId } = await access.require(req, req.params.orgId, 'task:update');
       const task = await tasks.update({
         orgId: req.params.orgId,
         id: req.params.taskId,
@@ -99,7 +106,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
     '/orgs/:orgId/tasks/:taskId',
     { schema: { tags: ['tasks'], params: TaskParams } },
     async (req, reply) => {
-      requireActor(req);
+      await access.require(req, req.params.orgId, 'task:delete');
       await tasks.remove(req.params.orgId, req.params.taskId);
       return reply.code(204).send();
     },
@@ -115,7 +122,10 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
         response: { 200: pageOf(CommentSchema) },
       },
     },
-    async (req) => tasks.listComments(req.params.orgId, req.params.taskId, req.query),
+    async (req) => {
+      await access.require(req, req.params.orgId, 'task:read');
+      return tasks.listComments(req.params.orgId, req.params.taskId, req.query);
+    },
   );
 
   app.post(
@@ -129,7 +139,7 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService }> = async (
       },
     },
     async (req, reply) => {
-      const actorId = requireActor(req);
+      const { userId: actorId } = await access.require(req, req.params.orgId, 'comment:create');
       const comment = await tasks.addComment({
         orgId: req.params.orgId,
         taskId: req.params.taskId,

@@ -10,7 +10,13 @@ export const openapiPlugin = fp(async (app: FastifyInstance) => {
   await app.register(swagger, {
     openapi: {
       info: { title: 'TaskFlow API', version: '1.0.0' },
-      tags: [{ name: 'projects' }, { name: 'tasks' }, { name: 'comments' }],
+      tags: [
+        { name: 'auth' },
+        { name: 'orgs' },
+        { name: 'projects' },
+        { name: 'tasks' },
+        { name: 'comments' },
+      ],
     },
     transform: jsonSchemaTransform,
   });

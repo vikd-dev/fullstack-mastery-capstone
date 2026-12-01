@@ -7,11 +7,20 @@ import {
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.ts';
 import { createDatabase, type Database } from './db/client.ts';
+import { createRedis } from './lib/redis.ts';
+import { createAccess } from './modules/access.ts';
+import { authRoutes } from './modules/auth/routes.ts';
+import { createAuthService } from './modules/auth/service.ts';
+import { createSessionStore } from './modules/auth/sessions.ts';
+import { orgRoutes } from './modules/orgs/routes.ts';
+import { createOrgService } from './modules/orgs/service.ts';
+import { csrfPlugin } from './plugins/csrf.ts';
+import { securityPlugin } from './plugins/security.ts';
+import { sessionPlugin } from './plugins/session.ts';
 import { projectRoutes } from './modules/projects/routes.ts';
 import { createProjectService } from './modules/projects/service.ts';
 import { taskRoutes } from './modules/tasks/routes.ts';
 import { createTaskService } from './modules/tasks/service.ts';
-import { actorPlugin } from './plugins/actor.ts';
 import { errorHandlerPlugin } from './plugins/error-handler.ts';
 import { openapiPlugin } from './plugins/openapi.ts';
 import { healthRoutes } from './routes/health.ts';
@@ -51,15 +60,39 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
   if (!deps.database) app.addHook('onClose', () => database.close());
   if (config.DB_MIGRATE_ON_START) await database.migrate();
 
-  const projects = createProjectService(database.db);
-  const tasks = createTaskService(database.db);
+  const redis = createRedis(config.REDIS_URL, 'api');
+  app.addHook('onClose', async () => {
+    await redis.quit();
+  });
+
+  const db = database.db;
+  const sessions = createSessionStore(db, { ttlSeconds: config.SESSION_TTL_SECONDS });
+  const access = createAccess(db);
+  const auth = createAuthService(db);
+  const orgs = createOrgService(db);
+  const projects = createProjectService(db);
+  const tasks = createTaskService(db);
 
   await app.register(errorHandlerPlugin);
+  await app.register(securityPlugin, { corsOrigins: config.CORS_ORIGINS, redis });
+  await app.register(csrfPlugin, { allowedOrigins: config.CORS_ORIGINS });
+  await app.register(sessionPlugin, {
+    store: sessions,
+    ttlSeconds: config.SESSION_TTL_SECONDS,
+    rotateSeconds: config.SESSION_ROTATE_SECONDS,
+    secureCookie: config.COOKIE_SECURE,
+  });
   await app.register(openapiPlugin);
-  await app.register(actorPlugin);
   await app.register(healthRoutes);
-  await app.register(projectRoutes, { projects });
-  await app.register(taskRoutes, { tasks });
+  await app.register(authRoutes, {
+    auth,
+    sessions,
+    cookie: { ttlSeconds: config.SESSION_TTL_SECONDS, secure: config.COOKIE_SECURE },
+    loginRateLimitMax: config.LOGIN_RATE_LIMIT_MAX,
+  });
+  await app.register(orgRoutes, { orgs, access });
+  await app.register(projectRoutes, { projects, access });
+  await app.register(taskRoutes, { tasks, access });
 
   return app;
 }
