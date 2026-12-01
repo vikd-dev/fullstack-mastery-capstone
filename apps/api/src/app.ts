@@ -6,12 +6,24 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.ts';
+import { createDatabase, type Database } from './db/client.ts';
+import { projectRoutes } from './modules/projects/routes.ts';
+import { createProjectService } from './modules/projects/service.ts';
+import { taskRoutes } from './modules/tasks/routes.ts';
+import { createTaskService } from './modules/tasks/service.ts';
+import { actorPlugin } from './plugins/actor.ts';
 import { errorHandlerPlugin } from './plugins/error-handler.ts';
+import { openapiPlugin } from './plugins/openapi.ts';
 import { healthRoutes } from './routes/health.ts';
+
+export interface AppDeps {
+  // Tests pass their own database. Otherwise the app opens DATABASE_URL.
+  database?: Database;
+}
 
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
 
-export async function buildApp(config: Config): Promise<FastifyInstance> {
+export async function buildApp(config: Config, deps: AppDeps = {}): Promise<FastifyInstance> {
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
@@ -34,8 +46,20 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     reply.header('x-request-id', req.id);
   });
 
+  // Composition root: build every dependency here, once, and pass it down.
+  const database = deps.database ?? createDatabase(config.DATABASE_URL);
+  if (!deps.database) app.addHook('onClose', () => database.close());
+  if (config.DB_MIGRATE_ON_START) await database.migrate();
+
+  const projects = createProjectService(database.db);
+  const tasks = createTaskService(database.db);
+
   await app.register(errorHandlerPlugin);
+  await app.register(openapiPlugin);
+  await app.register(actorPlugin);
   await app.register(healthRoutes);
+  await app.register(projectRoutes, { projects });
+  await app.register(taskRoutes, { tasks });
 
   return app;
 }

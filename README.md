@@ -10,3 +10,11 @@ pnpm typecheck && pnpm test
 ```
 
 Stage 1 (week-1): monorepo, config, logging, error handling, health check, graceful shutdown.
+
+Stage 2 (week-2): Drizzle schema and migrations, repositories, services, REST endpoints for
+projects, tasks and comments, cursor pagination, ETag/If-Match, Idempotency-Key, OpenAPI at `/docs`.
+
+```bash
+pnpm --filter @taskflow/api seed   # demo org and users
+pnpm dev                            # API on http://127.0.0.1:3700, docs at /docs
+```

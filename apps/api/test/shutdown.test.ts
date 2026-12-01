@@ -7,7 +7,13 @@ const serverPath = fileURLToPath(new URL('../src/server.ts', import.meta.url));
 describe('graceful shutdown', () => {
   it('closes the server and exits 0 on SIGTERM', async () => {
     const child = spawn(process.execPath, [serverPath], {
-      env: { ...process.env, PORT: '3709', LOG_LEVEL: 'info', NODE_ENV: 'test' },
+      env: {
+        ...process.env,
+        PORT: '3709',
+        LOG_LEVEL: 'info',
+        NODE_ENV: 'test',
+        DATABASE_URL: 'memory://',
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let out = '';
