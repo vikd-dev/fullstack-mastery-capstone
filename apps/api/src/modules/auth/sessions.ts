@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from '@taskflow/db/orm';
 import type { User } from '@taskflow/contracts';
-import type { Db } from '../../db/client.ts';
-import { sessions, users } from '../../db/schema.ts';
+import type { Db } from '@taskflow/db';
+import { sessions, users } from '@taskflow/db';
 
 export const SESSION_COOKIE = 'tf_session';
 // After rotation the old token stays valid for a short time. Parallel requests

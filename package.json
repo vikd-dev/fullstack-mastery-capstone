@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "dev": "pnpm --filter @taskflow/api dev",
+    "dev": "bash scripts/dev-redis.sh && concurrently -k -n db,api,worker -c blue,green,magenta \"pnpm --filter @taskflow/db serve\" \"pnpm --filter @taskflow/api dev\" \"pnpm --filter @taskflow/worker dev\"",
     "test": "pnpm -r --workspace-concurrency=1 test",
     "typecheck": "pnpm -r typecheck",
     "lint": "oxlint --deny-warnings apps packages",
@@ -15,13 +15,15 @@
     "format:check": "prettier --check .",
     "redis": "bash scripts/dev-redis.sh",
     "redis:stop": "bash scripts/stop-redis.sh",
-    "seed": "pnpm --filter @taskflow/api seed"
+    "seed": "pnpm --filter @taskflow/api seed",
+    "db": "pnpm --filter @taskflow/db serve"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
     "oxlint": "1.94.0",
     "prettier": "3.10.1",
     "typescript": "7.0.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.0",
+    "concurrently": "10.0.7"
   }
 }

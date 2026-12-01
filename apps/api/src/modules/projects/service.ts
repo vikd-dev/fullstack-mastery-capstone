@@ -1,10 +1,9 @@
 import type { CreateProjectSchema, PageQuery, Project } from '@taskflow/contracts';
 import type { z } from 'zod';
-import type { Db } from '../../db/client.ts';
+import type { Db } from '@taskflow/db';
 import { decodeCursor, toPage } from '../../lib/cursor.ts';
 import { notFound } from '../../lib/errors.ts';
-import { uuidv7 } from '../../lib/ids.ts';
-import { withTenant } from '../../db/tenant.ts';
+import { uuidv7, withTenant } from '@taskflow/db';
 import { projectRepo } from './repository.ts';
 
 export function createProjectService(db: Db) {

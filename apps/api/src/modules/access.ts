@@ -1,8 +1,8 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq } from '@taskflow/db/orm';
 import type { FastifyRequest } from 'fastify';
 import { can, type Action, type Role } from '@taskflow/contracts';
-import type { Db } from '../db/client.ts';
-import { memberships } from '../db/schema.ts';
+import type { Db } from '@taskflow/db';
+import { memberships } from '@taskflow/db';
 import { forbidden, notFound } from '../lib/errors.ts';
 import { requireUser } from '../plugins/session.ts';
 

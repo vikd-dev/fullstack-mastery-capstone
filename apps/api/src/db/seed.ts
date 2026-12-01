@@ -1,7 +1,6 @@
-import { eq } from 'drizzle-orm';
-import type { Db } from './client.ts';
-import { memberships, orgs, projects, tasks, users } from './schema.ts';
-import { uuidv7 } from '../lib/ids.ts';
+import { eq } from '@taskflow/db/orm';
+import type { Db } from '@taskflow/db';
+import { memberships, orgs, projects, tasks, users, uuidv7 } from '@taskflow/db';
 import { hashPassword } from '../modules/auth/passwords.ts';
 
 // Local demo only. Never use a fixed password outside your laptop.

@@ -1,5 +1,5 @@
 import { loadConfig } from '../config.ts';
-import { createDatabase } from '../db/client.ts';
+import { createDatabase } from '@taskflow/db';
 import { DEMO_PASSWORD, DEMO_USERS, seedDemo } from '../db/seed.ts';
 
 const config = loadConfig();

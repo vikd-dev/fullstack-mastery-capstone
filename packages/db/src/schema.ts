@@ -155,3 +155,68 @@ export const idempotencyKeys = pgTable(
   },
   (t) => [primaryKey({ columns: [t.orgId, t.key] })],
 );
+
+// Transactional outbox. A service writes the business row AND the event row in one
+// transaction. The worker's relay reads unpublished rows and pushes them to BullMQ and
+// Redis pub/sub. Either both rows commit or neither does: no lost and no phantom events.
+export const outbox = pgTable(
+  'outbox',
+  {
+    id: uuid('id').primaryKey(), // uuidv7, so "order by id" is the event order
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    type: text('type').notNull(),
+    payload: jsonb('payload').notNull(),
+    createdAt: createdAt(),
+    publishedAt: timestamp('published_at', { withTimezone: true }),
+  },
+  // Partial index: the relay only ever looks at unpublished rows, so keep that index tiny.
+  (t) => [
+    index('outbox_unpublished_idx')
+      .on(t.id)
+      .where(sql`${t.publishedAt} is null`),
+  ],
+);
+
+export const activities = pgTable(
+  'activities',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    actorId: uuid('actor_id').references(() => users.id, { onDelete: 'set null' }),
+    projectId: uuid('project_id'),
+    taskId: uuid('task_id'),
+    type: text('type').notNull(),
+    summary: text('summary').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('activities_org_idx').on(t.orgId, t.id)],
+);
+
+export const ATTACHMENT_STATUSES = ['pending', 'ready', 'failed'] as const;
+
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: uuid('id').primaryKey(),
+    orgId: uuid('org_id')
+      .notNull()
+      .references(() => orgs.id, { onDelete: 'cascade' }),
+    taskId: uuid('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    uploaderId: uuid('uploader_id').references(() => users.id, { onDelete: 'set null' }),
+    filename: text('filename').notNull(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    storageKey: text('storage_key').notNull(),
+    // Filled by the worker after it reads the stored file.
+    sha256: text('sha256'),
+    status: text('status', { enum: ATTACHMENT_STATUSES }).notNull().default('pending'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('attachments_task_idx').on(t.orgId, t.taskId, t.id)],
+);

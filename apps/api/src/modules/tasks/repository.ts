@@ -1,7 +1,7 @@
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, lt, sql } from '@taskflow/db/orm';
 import type { Comment, Task, TaskStatus, UpdateTaskInput } from '@taskflow/contracts';
-import type { DbOrTx } from '../../db/client.ts';
-import { comments, tasks } from '../../db/schema.ts';
+import type { DbOrTx } from '@taskflow/db';
+import { comments, tasks } from '@taskflow/db';
 
 type Row = typeof tasks.$inferSelect;
 

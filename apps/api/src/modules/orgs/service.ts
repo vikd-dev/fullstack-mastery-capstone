@@ -1,10 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from '@taskflow/db/orm';
 import type { Member, Org, Role } from '@taskflow/contracts';
 import { canGrantRole } from '@taskflow/contracts';
-import type { Db } from '../../db/client.ts';
-import { memberships, orgs, users } from '../../db/schema.ts';
+import type { Db } from '@taskflow/db';
+import { memberships, orgs, users, uuidv7 } from '@taskflow/db';
 import { conflict, forbidden, notFound } from '../../lib/errors.ts';
-import { uuidv7 } from '../../lib/ids.ts';
 import { slugify } from '../auth/service.ts';
 
 export function createOrgService(db: Db) {

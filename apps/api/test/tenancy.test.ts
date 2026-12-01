@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { sql } from 'drizzle-orm';
-import { tasks } from '../src/db/schema.ts';
-import { withTenant } from '../src/db/tenant.ts';
-import { uuidv7 } from '../src/lib/ids.ts';
+import { sql } from '@taskflow/db/orm';
+import { tasks, withTenant, uuidv7 } from '@taskflow/db';
 import { as, createTestApp, signup, type TestContext, type TestUser } from './helpers.ts';
 
 let ctx: TestContext;

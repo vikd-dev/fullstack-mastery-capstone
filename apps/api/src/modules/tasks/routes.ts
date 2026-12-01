@@ -106,8 +106,8 @@ export const taskRoutes: FastifyPluginAsyncZod<{ tasks: TaskService; access: Acc
     '/orgs/:orgId/tasks/:taskId',
     { schema: { tags: ['tasks'], params: TaskParams } },
     async (req, reply) => {
-      await access.require(req, req.params.orgId, 'task:delete');
-      await tasks.remove(req.params.orgId, req.params.taskId);
+      const ctx = await access.require(req, req.params.orgId, 'task:delete');
+      await tasks.remove(req.params.orgId, req.params.taskId, ctx.userId);
       return reply.code(204).send();
     },
   );

@@ -5,6 +5,7 @@ import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
 import { migrate as migratePglite } from 'drizzle-orm/pglite/migrator';
 import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { migrate as migratePg } from 'drizzle-orm/node-postgres/migrator';
+import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
@@ -21,7 +22,25 @@ export interface Database {
   close(): Promise<void>;
 }
 
-const migrationsFolder = fileURLToPath(new URL('../../drizzle', import.meta.url));
+// At startup the database may still be booting (docker compose, the dev PGlite server).
+// Retry "select 1" for a while instead of crashing on the first ECONNREFUSED.
+export async function waitForDatabase(
+  database: Database,
+  opts: { attempts?: number; delayMs?: number } = {},
+): Promise<void> {
+  const attempts = opts.attempts ?? 30;
+  for (let i = 1; ; i++) {
+    try {
+      await database.db.execute(sql`select 1`);
+      return;
+    } catch (err) {
+      if (i >= attempts) throw err;
+      await new Promise((r) => setTimeout(r, opts.delayMs ?? 500));
+    }
+  }
+}
+
+const migrationsFolder = fileURLToPath(new URL('../drizzle', import.meta.url));
 
 // DATABASE_URL forms:
 //   memory://                 in-process PGlite, data in RAM (tests)

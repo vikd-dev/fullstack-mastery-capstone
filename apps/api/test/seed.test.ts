@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDatabase } from '../src/db/client.ts';
-import { tasks } from '../src/db/schema.ts';
+import { createDatabase, tasks } from '@taskflow/db';
 import { seedDemo } from '../src/db/seed.ts';
 
 describe('seedDemo', () => {

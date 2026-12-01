@@ -6,8 +6,15 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import type { Config } from './config.ts';
-import { createDatabase, type Database } from './db/client.ts';
+import { createDatabase, waitForDatabase, type Database } from '@taskflow/db';
+import multipart from '@fastify/multipart';
 import { createRedis } from './lib/redis.ts';
+import { attachmentRoutes } from './modules/attachments/routes.ts';
+import { createAttachmentService } from './modules/attachments/service.ts';
+import { LocalDiskStorage, type ObjectStorage } from './modules/attachments/storage.ts';
+import { activityRoutes } from './modules/events/routes.ts';
+import { RealtimeHub } from './modules/realtime/hub.ts';
+import { realtimeRoutes } from './modules/realtime/routes.ts';
 import { createAccess } from './modules/access.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { createAuthService } from './modules/auth/service.ts';
@@ -28,6 +35,7 @@ import { healthRoutes } from './routes/health.ts';
 export interface AppDeps {
   // Tests pass their own database. Otherwise the app opens DATABASE_URL.
   database?: Database;
+  storage?: ObjectStorage;
 }
 
 const REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
@@ -58,6 +66,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
   // Composition root: build every dependency here, once, and pass it down.
   const database = deps.database ?? createDatabase(config.DATABASE_URL);
   if (!deps.database) app.addHook('onClose', () => database.close());
+  await waitForDatabase(database);
   if (config.DB_MIGRATE_ON_START) await database.migrate();
 
   const redis = createRedis(config.REDIS_URL, 'api');
@@ -65,13 +74,22 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     await redis.quit();
   });
 
+  const hub = new RealtimeHub(createRedis(config.REDIS_URL, 'api-sub'), app.log);
+  await hub.start();
+  app.addHook('onClose', () => hub.stop());
+
   const db = database.db;
+  const storage = deps.storage ?? new LocalDiskStorage(config.FILES_DIR);
   const sessions = createSessionStore(db, { ttlSeconds: config.SESSION_TTL_SECONDS });
   const access = createAccess(db);
   const auth = createAuthService(db);
   const orgs = createOrgService(db);
   const projects = createProjectService(db);
   const tasks = createTaskService(db);
+  const attachments = createAttachmentService(db, storage, {
+    signingSecret: config.FILES_SIGNING_SECRET,
+    urlTtlSeconds: 300,
+  });
 
   await app.register(errorHandlerPlugin);
   await app.register(securityPlugin, { corsOrigins: config.CORS_ORIGINS, redis });
@@ -93,6 +111,16 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
   await app.register(orgRoutes, { orgs, access });
   await app.register(projectRoutes, { projects, access });
   await app.register(taskRoutes, { tasks, access });
+  await app.register(activityRoutes, { db, access });
+  await app.register(multipart, { limits: { fileSize: config.MAX_UPLOAD_BYTES, files: 1 } });
+  await app.register(attachmentRoutes, {
+    attachments,
+    storage,
+    access,
+    signingSecret: config.FILES_SIGNING_SECRET,
+    maxUploadBytes: config.MAX_UPLOAD_BYTES,
+  });
+  await app.register(realtimeRoutes, { hub, access, heartbeatMs: config.SSE_HEARTBEAT_MS });
 
   return app;
 }

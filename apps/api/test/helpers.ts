@@ -1,8 +1,10 @@
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
-import { createDatabase, type Database } from '../src/db/client.ts';
-import { memberships } from '../src/db/schema.ts';
+import { createDatabase, type Database, memberships } from '@taskflow/db';
 
 export const ORIGIN = 'http://localhost:5700';
 export const PASSWORD = 'correct horse battery staple';
@@ -10,14 +12,19 @@ export const PASSWORD = 'correct horse battery staple';
 export interface TestContext {
   app: FastifyInstance;
   database: Database;
+  filesDir: string;
   close(): Promise<void>;
 }
 
 // Each test file gets its own in-memory PostgreSQL (PGlite) with all migrations applied.
 // Redis is the shared test instance from global-setup.ts.
-export async function createTestApp(env: Record<string, string> = {}): Promise<TestContext> {
-  const database = createDatabase('memory://');
-  await database.migrate();
+export async function createTestApp(
+  env: Record<string, string> = {},
+  shared: { database?: Database } = {},
+): Promise<TestContext> {
+  const database = shared.database ?? createDatabase('memory://');
+  if (!shared.database) await database.migrate();
+  const filesDir = await mkdtemp(join(tmpdir(), 'taskflow-files-'));
   const config = loadConfig({
     NODE_ENV: 'test',
     LOG_LEVEL: 'silent',
@@ -25,6 +32,7 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
     DB_MIGRATE_ON_START: 'false',
     REDIS_URL: 'redis://127.0.0.1:6394',
     CORS_ORIGINS: ORIGIN,
+    FILES_DIR: filesDir,
     ...env,
   });
   const app = await buildApp(config, { database });
@@ -32,9 +40,10 @@ export async function createTestApp(env: Record<string, string> = {}): Promise<T
   return {
     app,
     database,
+    filesDir,
     close: async () => {
       await app.close();
-      await database.close();
+      if (!shared.database) await database.close();
     },
   };
 }

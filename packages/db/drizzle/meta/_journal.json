@@ -22,6 +22,20 @@
       "when": 1796146112133,
       "tag": "0002_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796146751958,
+      "tag": "0003_outbox_activity_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796146752474,
+      "tag": "0004_rls_async",
+      "breakpoints": true
     }
   ]
 }

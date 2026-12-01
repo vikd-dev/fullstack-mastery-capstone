@@ -4,6 +4,6 @@ import { defineConfig } from 'drizzle-kit';
 // We commit those files. The app applies them at startup or with `pnpm db:migrate`.
 export default defineConfig({
   dialect: 'postgresql',
-  schema: './src/db/schema.ts',
+  schema: './src/schema.ts',
   out: './drizzle',
 });

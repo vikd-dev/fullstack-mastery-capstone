@@ -1,10 +1,9 @@
-import { eq, sql } from 'drizzle-orm';
+import { eq, sql } from '@taskflow/db/orm';
 import type { LoginSchema, Me, SignupSchema, User } from '@taskflow/contracts';
 import type { z } from 'zod';
-import type { Db } from '../../db/client.ts';
-import { memberships, orgs, users } from '../../db/schema.ts';
+import type { Db } from '@taskflow/db';
+import { memberships, orgs, users, uuidv7 } from '@taskflow/db';
 import { conflict, unauthorized } from '../../lib/errors.ts';
-import { uuidv7 } from '../../lib/ids.ts';
 import { dummyHash, hashPassword, verifyPassword } from './passwords.ts';
 
 export function slugify(name: string): string {

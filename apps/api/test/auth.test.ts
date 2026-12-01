@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { eq } from 'drizzle-orm';
-import { sessions, users } from '../src/db/schema.ts';
+import { eq } from '@taskflow/db/orm';
+import { sessions, users } from '@taskflow/db';
 import { hashToken } from '../src/modules/auth/sessions.ts';
 import {
   ORIGIN,

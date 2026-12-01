@@ -28,3 +28,13 @@ pnpm redis      # starts redis-server on port 6393 (or: docker run -d -p 6393:63
 pnpm seed       # demo users owner@example.com ... and the demo password
 pnpm dev
 ```
+
+Stage 4 (week-4): transactional outbox, worker (outbox relay, BullMQ jobs: notification mails to
+`.data/mailbox/`, attachment hashing), activity feed, SSE live updates through Redis pub/sub
+(works across API instances), streamed file uploads with signed download URLs.
+`packages/db` now holds the schema, migrations and a dev PGlite server shared by API and worker.
+
+```bash
+pnpm dev        # Redis (6393) + PGlite server (5570) + API (3700) + worker
+pnpm seed       # in a second terminal, while pnpm dev runs
+```

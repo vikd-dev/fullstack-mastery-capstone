@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
-import type { Tx } from '../../db/client.ts';
-import { idempotencyKeys } from '../../db/schema.ts';
+import { and, eq } from '@taskflow/db/orm';
+import type { Tx } from '@taskflow/db';
+import { idempotencyKeys } from '@taskflow/db';
 import { unprocessable } from '../../lib/errors.ts';
 
 export function hashRequest(value: unknown): string {
